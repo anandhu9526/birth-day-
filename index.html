@@ -381,6 +381,37 @@
       100% { transform: scale(0); opacity: 0; }
     }
 
+    /* Scratch card: scratch away the gold layer to reveal the password */
+    .scratch-wrap {
+      position: relative;
+      width: min(70vw, 260px);
+      height: 110px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #b8860b;
+      background: #1c1810;
+    }
+    .scratch-prize {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #f5d77a;
+    }
+    .scratch-label { margin: 0; font-size: 0.85rem; color: #e8c872; }
+    .scratch-code { margin: 6px 0 0; font-size: 1.5rem; font-weight: 700; letter-spacing: 2px; }
+    .scratch-wrap canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+    .scratch-status { margin: 0; font-size: 0.9rem; color: #e8c872; min-height: 1.2em; }
+
     .pw-box { display: flex; gap: 8px; align-items: center; }
     .pw-box input {
       width: min(60vw, 200px);
@@ -658,6 +689,14 @@
       <div class="env-flap"></div>
     </div>
     <p class="intro-hint">Enter the password to open 💌</p>
+    <div class="scratch-wrap">
+      <div class="scratch-prize">
+        <p class="scratch-label">Password</p>
+        <p class="scratch-code">12/12/2026</p>
+      </div>
+      <canvas id="scratch"></canvas>
+    </div>
+    <p class="scratch-status" id="scratchStatus"></p>
     <div class="pw-box">
       <input id="pwInput" type="text" placeholder="Password" autocomplete="off" inputmode="numeric">
       <button id="pwBtn" type="button">Open</button>
@@ -1047,6 +1086,96 @@
       if (!flying && !pulling && !busy) resetArrow();
     });
     resetArrow();
+
+    // Scratch card: scratch away the gold layer to reveal the password
+    const scratchCanvas = document.getElementById("scratch");
+    const scratchCtx = scratchCanvas.getContext("2d");
+    const scratchStatus = document.getElementById("scratchStatus");
+    let scratchRevealed = false;
+    let scratchDrawing = false;
+    let scratchLast = null;
+
+    function paintScratchCover() {
+      const r = scratchCanvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      scratchCanvas.width = Math.round(r.width * dpr);
+      scratchCanvas.height = Math.round(r.height * dpr);
+      scratchCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      scratchCtx.globalCompositeOperation = "source-over";
+      scratchCtx.fillStyle = "#d4af37";
+      scratchCtx.fillRect(0, 0, r.width, r.height);
+      scratchCtx.fillStyle = "#f5d77a";
+      for (let x = -r.height; x < r.width; x += 24) {
+        scratchCtx.beginPath();
+        scratchCtx.moveTo(x, r.height);
+        scratchCtx.lineTo(x + r.height, 0);
+        scratchCtx.lineTo(x + r.height + 10, 0);
+        scratchCtx.lineTo(x + 10, r.height);
+        scratchCtx.closePath();
+        scratchCtx.fill();
+      }
+      scratchCtx.fillStyle = "#4a3a0c";
+      scratchCtx.font = "500 14px Georgia, serif";
+      scratchCtx.textAlign = "center";
+      scratchCtx.textBaseline = "middle";
+      scratchCtx.fillText("Scratch here", r.width / 2, r.height / 2);
+      scratchRevealed = false;
+      scratchStatus.textContent = "Scratch to reveal the password";
+    }
+
+    function scratchPos(e) {
+      const r = scratchCanvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    function scratchTo(p) {
+      scratchCtx.globalCompositeOperation = "destination-out";
+      scratchCtx.lineWidth = 26;
+      scratchCtx.lineCap = "round";
+      scratchCtx.beginPath();
+      scratchCtx.moveTo(scratchLast ? scratchLast.x : p.x, scratchLast ? scratchLast.y : p.y);
+      scratchCtx.lineTo(p.x, p.y);
+      scratchCtx.stroke();
+      scratchLast = p;
+    }
+
+    function checkScratch() {
+      const data = scratchCtx.getImageData(0, 0, scratchCanvas.width, scratchCanvas.height).data;
+      let cleared = 0;
+      let total = 0;
+      for (let i = 3; i < data.length; i += 64) {
+        total++;
+        if (data[i] < 128) cleared++;
+      }
+      if (cleared / total > 0.5) {
+        scratchRevealed = true;
+        scratchCtx.clearRect(0, 0, scratchCanvas.width, scratchCanvas.height);
+        scratchStatus.textContent = "Password revealed, type it below";
+      }
+    }
+
+    scratchCanvas.addEventListener("pointerdown", (e) => {
+      if (scratchRevealed) return;
+      scratchDrawing = true;
+      scratchLast = null;
+      scratchCanvas.setPointerCapture(e.pointerId);
+      scratchTo(scratchPos(e));
+    });
+    scratchCanvas.addEventListener("pointermove", (e) => {
+      if (scratchDrawing) scratchTo(scratchPos(e));
+    });
+    function endScratch() {
+      if (!scratchDrawing) return;
+      scratchDrawing = false;
+      scratchLast = null;
+      if (!scratchRevealed) checkScratch();
+    }
+    scratchCanvas.addEventListener("pointerup", endScratch);
+    scratchCanvas.addEventListener("pointercancel", endScratch);
+    window.addEventListener("resize", () => {
+      if (!scratchRevealed) paintScratchCover();
+    });
+    paintScratchCover();
 
     document.getElementById("pwBtn").addEventListener("click", tryOpen);
     pwInput.addEventListener("keydown", (e) => { if (e.key === "Enter") tryOpen(); });
