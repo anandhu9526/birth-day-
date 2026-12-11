@@ -449,6 +449,27 @@
       50%      { opacity: 1; }
     }
 
+    /* Phones: bow, arrow and heart sit in a band across the top, above the password box */
+    @media (max-width: 760px) {
+      .intro {
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 136px 16px 12px;
+      }
+      #heart {
+        top: 12px;
+        right: auto;
+        left: calc(50% - 42px);
+        width: 84px;
+        height: 77px;
+      }
+      .scratch-wrap { height: 96px; }
+      .scratch-code { font-size: 1.25rem; }
+      .intro-hint { font-size: 0.95rem; }
+      .pw-box input { width: min(52vw, 180px); }
+      .pw-error { margin-top: -8px; }
+    }
+
     /* Polaroid layout for photos and videos */
     .content { width: min(96vw, 1100px); }
 
@@ -897,7 +918,8 @@
     const bowLimb = document.getElementById("bowLimb");
     const bowString = document.getElementById("bowString");
     const ARROW_W = 120, ARROW_H = 30;
-    const BOW_H = 170, BOW_BULGE = 30;
+    const BOW_BULGE = 30;
+    function bowHeight() { return window.innerWidth <= 760 ? 120 : 170; }
     const MAX_PULL = 110, SHOT_POWER = 14, GRAVITY = 180, DRAG = 0.8;
     const HOMING_CONE = 0.8, HOMING_TURN = 5; // aim assist: steer toward the heart when the shot is roughly on target
     let arrowPos = { x: 0, y: 0 };
@@ -909,13 +931,15 @@
     let busy = false;
 
     function bowAnchor() {
+      // Phones: bow sits in the top band above the password box; larger screens keep the lower-left spot
+      if (window.innerWidth <= 760) return { x: window.innerWidth * 0.22, y: 70 };
       return { x: window.innerWidth * 0.2, y: window.innerHeight * 0.8 };
     }
 
     function renderBow(q) {
       const b = bowAnchor();
-      const top = { x: b.x, y: b.y - BOW_H / 2 };
-      const bot = { x: b.x, y: b.y + BOW_H / 2 };
+      const top = { x: b.x, y: b.y - bowHeight() / 2 };
+      const bot = { x: b.x, y: b.y + bowHeight() / 2 };
       bowLimb.setAttribute("d", `M ${top.x} ${top.y} Q ${b.x + BOW_BULGE * 2} ${b.y} ${bot.x} ${bot.y}`);
       bowString.setAttribute("d", `M ${top.x} ${top.y} L ${q.x} ${q.y} L ${bot.x} ${bot.y}`);
     }
